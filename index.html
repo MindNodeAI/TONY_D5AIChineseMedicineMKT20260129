@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>中藥商 AI 行銷互動平台 | TONY STUDIO</title>
+    
+    <!-- 1. 載入 Tailwind CSS (樣式庫) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- 2. 載入 React 核心 (前端框架) -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- 3. 載入 Babel (讓瀏覽器看不懂的 JSX 變成看得懂的 JS) -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <!-- 4. 載入 QR Code 相關庫 (為了相容性保留) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+
+    <style>
+        /* 自定義捲軸樣式 */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb { background: #ccc; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #8C4A32; }
+        body { font-family: "Microsoft JhengHei", "Noto Sans TC", sans-serif; }
+        .fade-in { animation: fadeIn 0.5s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        /* 處理換行符號的顯示 */
+        .whitespace-pre-line { white-space: pre-line; }
+    </style>
+</head>
+<body class="bg-[#FDFBF7]">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // --- 0. 圖示元件庫 (Lucide Icons) ---
+        const IconBase = ({ d, className }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                {Array.isArray(d) ? d.map((path, i) => <path key={i} d={path} />) : <path d={d} />}
+            </svg>
+        );
+
+        const Icons = {
+            Leaf: (p) => <IconBase {...p} d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />,
+            Store: (p) => <IconBase {...p} d={["M3 21h18M5 21v-8M19 21v-8M4 10a5 5 0 0 1 16 0M9 21v-5a3 3 0 0 1 6 0v5"]} />,
+            PenTool: (p) => <IconBase {...p} d={["M12 19l7-7 3 3-7 7-3-3z", "M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z", "M2 2l7.586 7.586", "M11 11a2 2 0 0 0 2 2"]} />,
+            Image: (p) => <IconBase {...p} d={["M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z", "M8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z", "M21 15l-5-5L5 21"]} />,
+            BookOpen: (p) => <IconBase {...p} d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />,
+            AlertTriangle: (p) => <IconBase {...p} d={["M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z", "M12 9v4", "M12 17h.01"]} />,
+            Copy: (p) => <IconBase {...p} d={["M20.91 11.12C20.91 16.01 17.36 20.59 12 20.59C6.64 20.59 3.09 16.01 3.09 11.12C3.09 6.23 6.64 1.65 12 1.65C17.36 1.65 20.91 6.23 20.91 11.12Z", "M12 16L12 8", "M8 12L16 12"]} />, 
+            Info: (p) => <IconBase {...p} d={["M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z", "M12 16v-4", "M12 8h.01"]} />,
+            RefreshCw: (p) => <IconBase {...p} d={["M23 4v6h-6", "M1 20v-6h6", "M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"]} />,
+            Save: (p) => <IconBase {...p} d={["M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z", "M17 21v-8H7v8", "M7 3v5h8"]} />,
+            CheckCircle: (p) => <IconBase {...p} d={["M22 11.08V12a10 10 0 1 1-5.93-9.14", "M22 4L12 14.01l-3-3"]} />,
+            HelpCircle: (p) => <IconBase {...p} d={["M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z", "M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3", "M12 17h.01"]} />,
+            CreditCard: (p) => <IconBase {...p} d={["M21 4H3a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h18a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z", "M1 10h22"]} />,
+            Download: (p) => <IconBase {...p} d={["M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "M7 10l5 5 5-5", "M12 15V3"]} />,
+            Camera: (p) => <IconBase {...p} d={["M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z", "M12 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"]} />,
+            RotateCw: (p) => <IconBase {...p} d={["M23 4v6h-6", "M20.49 15a9 9 0 1 1-2.12-9.36L23 10"]} />,
+            Globe: (p) => <IconBase {...p} d={["M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z", "M2 12h20", "M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"]} />,
+            Search: (p) => <IconBase {...p} d={["M21 21l-6-6", "M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14z"]} />,
+            Video: (p) => <IconBase {...p} d={["M23 7l-7 5 7 5V7z", "M14 5H3a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z"]} />,
+            Music: (p) => <IconBase {...p} d={["M9 18V5l12-2v13", "M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0z", "M21 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"]} />,
+            Clapperboard: (p) => <IconBase {...p} d={["M20.2 6 3 11l-.9-2.4c-.5-1.1.2-2.4 1.3-2.9l13.2-4.8c1.1-.5 2.4.2 2.9 1.3l.7 1.8z", "M16 5l-4.5 1.7", "M6 9l4.5-1.7", "M4 11v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V11"]} />,
+            Loader: (p) => <IconBase {...p} d={["M12 2v4", "M12 18v4", "M4.93 4.93l2.83 2.83", "M16.24 16.24l2.83 2.83", "M2 12h4", "M18 12h4", "M4.93 19.07l2.83-2.83", "M16.24 7.76l2.83-2.83"]} />,
+            Settings: (p) => <IconBase {...p} d={["M12.22 2h-.44a2 2 0 0 1-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.09a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z", "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"]} />,
+            Cpu: (p) => <IconBase {...p} d={["M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z", "M9 9h6v6H9z", "M9 1v3", "M15 1v3", "M9 20v3", "M15 20v3", "M20 9h3", "M20 14h3", "M1 9h3", "M1 14h3"]} />,
+            Palette: (p) => <IconBase {...p} d={["M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10c.88 0 1.29-.46 1.29-1.07 0-.57-.23-.9-.23-1.42 0-1.22 1.05-2.22 2.22-2.22 2.22 0 4.22-1.79 4.22-4a7.97 7.97 0 0 0-7.5-11.29z", "M8 9.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0z", "M14.5 7.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0z", "M17.5 12.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0z"]} />,
+            Key: (p) => <IconBase {...p} d={["M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"]} />,
+            ExternalLink: (p) => <IconBase {...p} d={["M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6", "M15 3h6v6", "M10 14L21 3"]} />,
+            Sparkles: (p) => <IconBase {...p} d={["M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"]} />,
+            MessageSquare: (p) => <IconBase {...p} d={["M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"]} />,
+            TrendingUp: (p) => <IconBase {...p} d={["M23 6l-9.5 9.5-5-5L1 18", "M17 6h6v6"]} />,
+            BrainCircuit: (p) => <IconBase {...p} d={["M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z", "M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z", "M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4", "M17.599 6.5a3 3 0 0 0 .399-1.375", "M6.003 5.125A3 3 0 0 0 6.401 6.5", "M3.477 12.552A4 4 0 0 0 7.333 14", "M16.667 14a4 4 0 0 0 3.856-1.448"]} />,
+            Languages: (p) => <IconBase {...p} d={["M5 8l6 6", "M4 14l6-6 2-3", "M2 5h12", "M7 2h1", "M22 22l-5-10-5 10", "M14 18h6"]} />,
+            Book: (p) => <IconBase {...p} d={["M4 19.5A2.5 2.5 0 0 1 6.5 17H20", "M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"]} />,
+            Wand2: (p) => <IconBase {...p} d={["M18 2l2 2-2 2-2-2 2-2z", "M14 6l2 2-2 2-2-2 2-2z", "M6 18l2 2-2 2-2-2 2-2z", "M2 2l12 12-3 3-9-9 3-3z"]} />,
+            FileText: (p) => <IconBase {...p} d={["M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z", "M14 2v6h6", "M16 13H8", "M16 17H8", "M10 9H8"]} />
+        };
+
+        // --- 1. 常數定義 ---
+        const CONTENT_TYPES = {
+            HERB_INTRO: { label: '藥材科普介紹', desc: '介紹特定藥材的性味歸經與生活應用' },
+            STORE_STORY: { label: '店家/品牌故事', desc: '搜尋網路真實資料，撰寫有憑有據的品牌歷史' },
+            SEASONAL_TIP: { label: '節氣/節日行銷', desc: '結合當下節氣與節日(如春節、端午)的送禮提案' },
+            DAILY_GREETING: { label: '日常問候', desc: '輕鬆親切的社群問候語' },
+            BRAND_VALUE: { label: '品牌價值主張', desc: '強調堅持品質與專業服務' }
+        };
+
+        const TONES = {
+            MASTER_TONE: { label: '老師傅權威感', desc: '穩重、專業、值得信賴 (適合：品牌故事)' },
+            PHARMACIST_TONE: { label: '藥師專業理性', desc: '科學、客觀、知識性強 (適合：藥材科普)' },
+            WARM_EDITOR_TONE: { label: '小編親切溫暖', desc: '活潑、生活化、拉近距離 (適合：日常問候)' }
+        };
+
+        const SUPPORT_LANGUAGES = {
+            ZH_TW: { label: '繁體中文 (預設)', desc: '適合本地客群' },
+            EN: { label: 'English (英文)', desc: '適合歐美遊客、華僑' },
+            JP: { label: '日本語 (日文)', desc: '適合日本觀光客' },
+            KR: { label: '한국어 (韓文)', desc: '適合韓國觀光客' },
+            ES: { label: 'Español (西班牙文)', desc: '適合中南美洲華僑' }
+        };
+
+        const IMAGE_THEMES = {
+            HERB_STILL_LIFE: { label: '藥材靜物特寫', desc: '高質感藥材紋理與細節，突顯品質', tags: ['蔘藥批發', '傳統中藥行', '高端養生', '傳統古法'] },
+            APOTHECARY_DRAWER: { label: '百子櫃與抓藥場景', desc: '傳統藥櫃的氛圍感，強調文化底蘊', tags: ['傳統中藥行', '傳統古法', '沉穩專業'] },
+            TEA_CEREMONY: { label: '漢方茶席', desc: '優雅的品茶情境，展現生活美學', tags: ['漢方茶飲店', '現代文青', '網購名店', '親切鄰家'] },
+            HERBAL_CUISINE: { label: '養生藥膳料理', desc: '藥食同源，美味與健康兼具的畫面', tags: ['藥膳包專賣', '漢方茶飲店', '親切鄰家'] },
+            GIFT_BOX: { label: '精緻節慶禮盒', desc: '高質感包裝與送禮氛圍', tags: ['網購名店', '高端養生', '藥膳包專賣', '蔘藥批發'] },
+            STORE_ATMOSPHERE: { label: '店內溫馨一角', desc: '溫暖燈光、木質調、現代與傳統融合', tags: ['現代文青', '親切鄰家', '漢方茶飲店'] },
+            MEDICINE_GRINDING: { label: '職人研磨搗藥', desc: '傳統藥船或搗藥罐，展現職人精神', tags: ['傳統中藥行', '傳統古法', '沉穩專業'] },
+            ANCIENT_BOOK: { label: '古籍醫典', desc: '泛黃的古書與藥材，強調傳承', tags: ['傳統中藥行', '傳統古法', '沉穩專業'] },
+            MACRO_TEXTURE: { label: '微觀藥材紋理', desc: '極近距離拍攝，展現藥材天然紋路', tags: ['高端養生', '蔘藥批發', '現代文青'] },
+            SEASONAL_MOOD: { label: '節氣氛圍意境', desc: '結合自然景觀與茶飲的意象', tags: ['現代文青', '網購名店', '漢方茶飲店'] }
+        };
+
+        const IMAGE_STYLES = {
+            REALISTIC: { label: '寫實攝影 (Cinematic)', desc: '像照片一樣真實，強調光影質感', prompt: 'Cinematic lighting, 8k resolution, photorealistic, shallow depth of field' },
+            INK_WASH: { label: '中國水墨 (Ink Wash)', desc: '傳統潑墨意境，黑白為主，留白美學', prompt: 'Traditional Chinese Ink Wash Painting style, watercolor texture, sumi-e, artistic, minimalist' },
+            WATERCOLOR: { label: '清新水彩 (Watercolor)', desc: '輕透淡雅，色彩柔和，適合年輕客群', prompt: 'Soft Watercolor painting, pastel colors, dreamy, organic strokes, artistic' },
+            OIL_PAINTING: { label: '古典油畫 (Oil Painting)', desc: '厚重筆觸，色彩飽和，如同博物館畫作', prompt: 'Classical Oil Painting style, textured brushstrokes, rich colors, dramatic lighting' },
+            LINE_ART: { label: '極簡線條 (Line Art)', desc: '現代設計感，乾淨俐落，適合包裝設計', prompt: 'Minimalist Line Art, continuous line drawing, vector style, clean background, modern design' }
+        };
+
+        const MULTIMEDIA_TYPES = {
+            SORA_VIDEO: { label: 'Sora 2 短影音 Prompt', desc: '生成 15 秒高質感影片提示詞，包含運鏡與物理細節', iconType: 'Video' },
+            SUNO_MUSIC: { label: 'Suno 音樂 Prompt', desc: '生成店內氛圍或行銷配樂提示詞，包含曲風與樂器配置', iconType: 'Music' }
+        };
+
+        const CONSULTANT_MODES = {
+            DIAGNOSIS: { label: '行銷痛點診斷', desc: '輸入您的經營煩惱，AI 顧問提供具體改善策略', iconType: 'TrendingUp' },
+            REPLY: { label: '顧客評論回覆', desc: '輸入顧客評價（含負評），AI 協助撰寫得體回覆', iconType: 'MessageSquare' }
+        };
+
+        const FORBIDDEN_KEYWORDS = ['治療', '療效', '改善', '保證', '疾病', '痊癒', '根治', '神效', '不再復發'];
+        const DEFAULT_STORE_PROFILE = { storeName: '', establishedYear: '', storeType: [], mainHerbs: [], storeStyle: '', hasPharmacist: false, platforms: [] };
+
+        // --- 2. Helper Functions ---
+        const safeLocalStorage = {
+            setItem: (key, value) => { try { localStorage.setItem(key, value); } catch (e) { console.warn(`Storage Error: ${key}`, e); } },
+            getItem: (key) => { try { return localStorage.getItem(key); } catch (e) { return null; } }
+        };
+
+        const checkCompliance = (text) => (!text ? [] : FORBIDDEN_KEYWORDS.filter(k => text.includes(k)));
+
+        const normalizeContent = (content) => {
+            if (typeof content === 'string') return content;
+            if (typeof content === 'object' && content !== null) {
+                return Object.values(content).join('\n\n');
+            }
+            return String(content || '');
+        };
+
+        const formatText = (text) => {
+            if (!text) return '';
+            return text.replace(/\\n/g, '\n');
+        };
+
+        // --- 關鍵修正：穩健的 JSON 解析器 ---
+        const cleanAndParseJSON = (text) => {
+            if (!text) throw new Error("AI 未回傳任何內容");
+            let cleaned = text.replace(/```json/g, '').replace(/```/g, '').trim();
+            try { return JSON.parse(cleaned); } catch (e) {}
+            const firstBrace = cleaned.indexOf('{');
+            const lastBrace = cleaned.lastIndexOf('}');
+            if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
+                const jsonString = cleaned.substring(firstBrace, lastBrace + 1);
+                try { return JSON.parse(jsonString); } catch (e) { console.warn("JSON 解析失敗，啟用救援模式..."); }
+            }
+            // V3.6 FIX: 如果解析失敗，回傳一個包含原始文字的物件，而不是拋出錯誤
+            console.warn("JSON Parse Failed. Returning raw text as content.");
+            return {
+                title: "AI 回應 (非結構化)",
+                content: text, // 文案生成用
+                benefit: text, // 藥材百科用
+                reply: text,   // 顧問用
+                analysis: "自動分析 (格式不符)",
+                strategies: [{ title: "原始回應", content: text }],
+                hashtags: [],
+                image_prompt: ""
+            };
+        };
+
+        const copyToClipboard = async (text) => {
+            try {
+                await navigator.clipboard.writeText(text);
+                return true;
+            } catch (err) {
+                try {
+                    const textArea = document.createElement("textarea");
+                    textArea.value = text;
+                    textArea.style.position = "fixed";
+                    document.body.appendChild(textArea);
+                    textArea.focus();
+                    textArea.select();
+                    const successful = document.execCommand('copy');
+                    document.body.removeChild(textArea);
+                    return successful;
+                } catch (fallbackErr) {
+                    return false;
+                }
+            }
+        };
+
+        const handleExportWord = (title, contentArray) => {
+            let htmlContent = `
+                <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+                <head><meta charset='utf-8'><title>${title}</title>
+                <style>
+                    body { font-family: 'Microsoft JhengHei', sans-serif; }
+                    h1 { color: #8C4A32; font-size: 24px; border-bottom: 2px solid #8C4A32; padding-bottom: 10px; }
+                    h2 { color: #333; font-size: 18px; margin-top: 20px; }
+                    p { font-size: 14px; line-height: 1.6; }
+                </style>
+                </head><body>
+                <h1>${title}</h1>
+            `;
+
+            contentArray.forEach(item => {
+                if (item.text) {
+                    htmlContent += `<h2>${item.label}</h2>`;
+                    const formattedText = String(item.text).replace(/\n/g, '<br/>');
+                    htmlContent += `<p>${formattedText}</p>`;
+                }
+            });
+
+            htmlContent += `
+                <br/><hr/>
+                <p style="font-size: 10px; color: #888;">此文件由 TONY STUDIO 中藥商 AI 行銷互動平台生成</p>
+                </body></html>
+            `;
+
+            const blob = new Blob([htmlContent], { type: 'application/msword' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = `${title || 'Export'}.doc`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        };
+
+        const steganography = {
+            encode: (ctx, width, height, data) => {
+                const imageData = ctx.getImageData(0, 0, width, height);
+                const pixelData = imageData.data;
+                const jsonString = JSON.stringify(data);
+                const base64Data = btoa(encodeURIComponent(jsonString));
+                const payload = `VIBE:${base64Data}:END`;
+                let binary = '';
+                for (let i = 0; i < payload.length; i++) {
+                    let binaryChar = payload.charCodeAt(i).toString(2);
+                    binary += '00000000'.substr(binaryChar.length) + binaryChar;
+                }
+                if (binary.length > pixelData.length / 4) throw new Error("資料量過大");
+                let dataIndex = 0;
+                for (let i = 0; i < pixelData.length; i += 4) {
+                    for (let j = 0; j < 3; j++) {
+                        if (dataIndex < binary.length) {
+                            pixelData[i+j] = (pixelData[i+j] & 254) | parseInt(binary[dataIndex]);
+                            dataIndex++;
+                        }
+                    }
+                }
+                ctx.putImageData(imageData, 0, 0);
+            },
+            decode: (ctx, width, height) => {
+                const imageData = ctx.getImageData(0, 0, width, height);
+                const pixelData = imageData.data;
+                let binary = '', charCode = 0, bitCount = 0, extractedChars = '';
+                for (let i = 0; i < pixelData.length; i += 4) {
+                    for (let j = 0; j < 3; j++) {
+                        const bit = pixelData[i+j] & 1;
+                        binary += bit;
+                        charCode = (charCode << 1) | bit;
+                        bitCount++;
+                        if (bitCount === 8) {
+                            extractedChars += String.fromCharCode(charCode);
+                            charCode = 0;
+                            bitCount = 0;
+                            if (extractedChars.endsWith(':END')) return extractedChars;
+                            if (extractedChars.length > 100000) return null;
+                        }
+                    }
+                }
+                return extractedChars;
+            }
+        };
+
+        function TCMMarketingApp() {
+            const [activeTab, setActiveTab] = useState('settings');
+            const [apiKey, setApiKey] = useState('');
+            const [uiMode, setUiMode] = useState({ teachingMode: false });
+            const [storeProfile, setStoreProfile] = useState(DEFAULT_STORE_PROFILE);
+            const [loading, setLoading] = useState(false);
+            const [loadingText, setLoadingText] = useState('');
+            const [notification, setNotification] = useState(null);
+            const [useSearch, setUseSearch] = useState(true);
+            const [importSuccessTrigger, setImportSuccessTrigger] = useState(0);
+
+            const fileInputRef = useRef(null);
+            const canvasRef = useRef(null);
+
+            const [copySettings, setCopySettings] = useState({ type: 'HERB_INTRO', tone: 'MASTER_TONE', language: 'ZH_TW' });
+            const [generatedCopy, setGeneratedCopy] = useState(null);
+            const [copyHistory, setCopyHistory] = useState([]);
+            const [imageSettings, setImageSettings] = useState({ theme: 'HERB_STILL_LIFE', style: 'REALISTIC' });
+            const [generatedImage, setGeneratedImage] = useState(null);
+            const [imageHistory, setImageHistory] = useState([]);
+            const [multimediaSettings, setMultimediaSettings] = useState({ type: 'SORA_VIDEO' });
+            const [generatedMultimedia, setGeneratedMultimedia] = useState(null);
+            const [multimediaHistory, setMultimediaHistory] = useState([]);
+            const [consultantMode, setConsultantMode] = useState('DIAGNOSIS');
+            const [consultantInput, setConsultantInput] = useState('');
+            const [generatedConsultant, setGeneratedConsultant] = useState(null);
+            const [herbQuery, setHerbQuery] = useState('');
+            const [herbResult, setHerbResult] = useState(null);
+
+            useEffect(() => {
+                const loadData = () => {
+                    const profile = safeLocalStorage.getItem('store_profile');
+                    if (profile) setStoreProfile(JSON.parse(profile));
+                    const cHistory = safeLocalStorage.getItem('generated_copy_history');
+                    if (cHistory) setCopyHistory(JSON.parse(cHistory));
+                    const iHistory = safeLocalStorage.getItem('generated_image_history');
+                    if (iHistory) setImageHistory(JSON.parse(iHistory));
+                    const mHistory = safeLocalStorage.getItem('generated_multimedia_history');
+                    if (mHistory) setMultimediaHistory(JSON.parse(mHistory));
+                    const savedUi = safeLocalStorage.getItem('ui_mode');
+                    if (savedUi) setUiMode(JSON.parse(savedUi));
+                    const savedKey = safeLocalStorage.getItem('gemini_api_key_cache');
+                    if (savedKey) setApiKey(savedKey);
+                };
+                loadData();
+            }, []);
+
+            useEffect(() => { safeLocalStorage.setItem('store_profile', JSON.stringify(storeProfile)); }, [storeProfile]);
+            useEffect(() => { safeLocalStorage.setItem('generated_copy_history', JSON.stringify(copyHistory)); }, [copyHistory]);
+            useEffect(() => { safeLocalStorage.setItem('generated_image_history', JSON.stringify(imageHistory)); }, [imageHistory]);
+            useEffect(() => { safeLocalStorage.setItem('generated_multimedia_history', JSON.stringify(multimediaHistory)); }, [multimediaHistory]);
+            useEffect(() => { safeLocalStorage.setItem('ui_mode', JSON.stringify(uiMode)); }, [uiMode]);
+
+            useEffect(() => {
+                if (importSuccessTrigger > 0) {
+                    setActiveTab('settings');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                    setNotification(`🎉 讀取成功！已還原「${storeProfile.storeName}」設定`);
+                    setTimeout(() => setNotification(null), 3000);
+                }
+            }, [importSuccessTrigger]);
+
+            const handleApiKeyChange = (e) => { setApiKey(e.target.value); safeLocalStorage.setItem('gemini_api_key_cache', e.target.value); };
+
+            const renderMultimediaIcon = (type) => {
+                if (type === 'Video') return <Icons.Video className="w-5 h-5" />;
+                if (type === 'Music') return <Icons.Music className="w-5 h-5" />;
+                return <Icons.Clapperboard className="w-5 h-5" />;
+            };
+
+            const renderConsultantIcon = (type) => {
+                if (type === 'TrendingUp') return <Icons.TrendingUp className="w-5 h-5" />;
+                if (type === 'MessageSquare') return <Icons.MessageSquare className="w-5 h-5" />;
+                return <Icons.BrainCircuit className="w-5 h-5" />;
+            }
+
+            const renderContentIcon = (key) => {
+                switch(key) {
+                case 'HERB_INTRO': return <Icons.Leaf className="w-5 h-5" />;
+                case 'STORE_STORY': return <Icons.BookOpen className="w-5 h-5" />;
+                case 'SEASONAL_TIP': return <Icons.Download className="w-5 h-5" />;
+                case 'DAILY_GREETING': return <Icons.Camera className="w-5 h-5" />;
+                case 'BRAND_VALUE': return <Icons.CreditCard className="w-5 h-5" />;
+                default: return <Icons.PenTool className="w-5 h-5" />;
+                }
+            };
+
+            const getSortedThemes = () => {
+                return Object.entries(IMAGE_THEMES).map(([key, value]) => ({
+                    key, ...value,
+                    isRecommended: value.tags.some(tag => storeProfile.storeType.includes(tag) || storeProfile.storeStyle.includes(tag))
+                })).sort((a, b) => (b.isRecommended ? 1 : 0) - (a.isRecommended ? 1 : 0));
+            };
+
+            const drawCard = () => {
+                if (!storeProfile.storeName || !canvasRef.current) return;
+                const canvas = canvasRef.current;
+                const ctx = canvas.getContext('2d');
+                const scale = 2;
+                canvas.width = 600 * scale; canvas.height = 380 * scale;
+                const gradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+                gradient.addColorStop(0, '#1a1a1a'); gradient.addColorStop(1, '#3d3d3d');
+                ctx.fillStyle = gradient; ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.strokeStyle = '#C5A065'; ctx.lineWidth = 2 * scale; ctx.strokeRect(20 * scale, 20 * scale, 560 * scale, 340 * scale);
+                ctx.beginPath(); ctx.moveTo(400 * scale, 20 * scale); ctx.lineTo(440 * scale, 60 * scale); ctx.lineTo(580 * scale, 60 * scale); ctx.strokeStyle = 'rgba(197, 160, 101, 0.5)'; ctx.lineWidth = 2 * scale; ctx.stroke();
+                ctx.fillStyle = '#C5A065'; ctx.font = `bold ${36 * scale}px "Noto Sans TC", sans-serif`; ctx.fillText(storeProfile.storeName, 50 * scale, 80 * scale);
+                ctx.fillStyle = '#AAAAAA'; ctx.font = `${20 * scale}px "Noto Sans TC", sans-serif`; ctx.fillText(storeProfile.establishedYear ? `${storeProfile.establishedYear} 創立` : '年份未設定', 50 * scale, 120 * scale);
+                ctx.fillStyle = '#FFFFFF'; ctx.font = `${16 * scale}px "Noto Sans TC", sans-serif`; ctx.fillText(`類型: ${storeProfile.storeType[0] || '一般中藥行'}`, 50 * scale, 310 * scale); ctx.fillText(`風格: ${storeProfile.storeStyle || '未設定'}`, 50 * scale, 335 * scale);
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.1)'; ctx.fillRect(450 * scale, 250 * scale, 100 * scale, 80 * scale);
+                ctx.fillStyle = '#C5A065'; ctx.font = `bold ${14 * scale}px sans-serif`; ctx.fillText('VIBE SMART CARD', 450 * scale, 350 * scale);
+                ctx.font = `${10 * scale}px sans-serif`; ctx.fillStyle = '#888'; ctx.fillText('DATA EMBEDDED', 450 * scale, 365 * scale);
+                try { steganography.encode(ctx, canvas.width, canvas.height, storeProfile); } catch (err) { console.error(err); }
+            };
+
+            useEffect(() => { if (activeTab === 'card') setTimeout(drawCard, 200); }, [activeTab, storeProfile]);
+
+            const handleDownloadCardImage = () => {
+                if (!storeProfile.storeName) return alert("請先填寫店家資料！");
+                const link = document.createElement('a');
+                link.download = `${storeProfile.storeName}_數位傳承卡_Vibe.png`;
+                link.href = canvasRef.current.toDataURL('image/png');
+                link.click();
+                setNotification('已發行智能卡！'); setTimeout(() => setNotification(null), 3000);
+            };
+
+            const handleImportCardImage = (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                setLoading(true); setLoadingText('🔍 解碼中...');
+                const reader = new FileReader();
+                if (file.type === "application/json" || file.name.endsWith('.json')) {
+                    reader.onload = (e) => {
+                        try { const d = JSON.parse(e.target.result); applyImportedProfile(d.profile || d); } 
+                        catch { alert("JSON 錯誤"); setLoading(false); }
+                    };
+                    reader.readAsText(file);
+                } else {
+                    reader.onload = (e) => {
+                        const img = new Image();
+                        img.onload = () => {
+                            setTimeout(() => {
+                                const canvas = document.createElement('canvas'); const ctx = canvas.getContext('2d');
+                                canvas.width = img.width; canvas.height = img.height;
+                                ctx.drawImage(img, 0, 0);
+                                try {
+                                    const raw = steganography.decode(ctx, canvas.width, canvas.height);
+                                    if (raw && raw.startsWith('VIBE:') && raw.includes(':END')) {
+                                        applyImportedProfile(JSON.parse(decodeURIComponent(atob(raw.substring(5, raw.indexOf(':END'))))));
+                                    } else { throw new Error("無效資料"); }
+                                } catch (err) { alert("讀取失敗：圖片無隱藏資料或被壓縮，請用原圖。"); setLoading(false); }
+                            }, 200);
+                        };
+                        img.src = e.target.result;
+                    };
+                    reader.readAsDataURL(file);
+                }
+                e.target.value = '';
+            };
+
+            const applyImportedProfile = (data) => {
+                const merged = { ...DEFAULT_STORE_PROFILE, ...data, storeType: data.storeType || [], mainHerbs: data.mainHerbs || [], platforms: data.platforms || [] };
+                safeLocalStorage.setItem('store_profile', JSON.stringify(merged));
+                setStoreProfile(merged);
+                setImportSuccessTrigger(prev => prev + 1);
+                setLoading(false);
+            };
+
+            // API Calls
+            // V3.3 Update: Retry logic and Strict Mode
+            const callGemini = async (prompt, retries = 2) => {
+                const body = { contents: [{ parts: [{ text: prompt }] }], generationConfig: useSearch ? {} : { responseMimeType: "application/json" } };
+                if (useSearch) body.tools = [{ google_search: {} }];
+                
+                try {
+                    // V3.7 Update: Use gemini-2.5-flash as STABLE version
+                    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+                    });
+                    const data = await res.json();
+                    if (data.error) throw new Error(data.error.message);
+                    return cleanAndParseJSON(data.candidates[0].content.parts[0].text);
+                } catch (error) {
+                    if (retries > 0) {
+                        console.warn(`API Error or Parsing Failed, Retrying... Attempts left: ${retries}`, error);
+                        return await callGemini(prompt, retries - 1);
+                    }
+                    throw error; 
+                }
+            };
+
+            const handleAutoFillStoreInfo = async () => {
+                if (!apiKey) return alert("請輸入 API Key");
+                if (!storeProfile.storeName) return alert("請先輸入店家名稱");
+
+                setLoading(true);
+                setLoadingText('🔍 AI 正在肉搜店家資訊...');
+
+                const prompt = `
+                    You are a strict data extraction assistant.
+                    Action: Search for information about the Traditional Chinese Medicine store named "「${storeProfile.storeName}」".
+                    
+                    CRITICAL INSTRUCTION:
+                    1. If specific details (year, herbs) are NOT found, return NULL or empty strings. DO NOT INVENT DATA.
+                    2. Infer 'storeStyle' and 'storeType' based on the name if explicit data is missing.
+                    3. Return ONLY valid JSON.
+                    
+                    JSON Schema:
+                    {
+                        "establishedYear": "String (e.g. 1980) or null if unknown",
+                        "mainHerbs": ["String"] (Empty array if unknown),
+                        "hasPharmacist": Boolean,
+                        "storeStyle": "String (One of: 傳統古法, 現代文青, 親切鄰家, 高端養生)",
+                        "storeType": ["String" (One of: 傳統中藥行, 漢方茶飲店, 藥膳包專賣, 蔘藥批發, 網購名店)]
+                    }
+                `;
+
+                try {
+                    const res = await callGemini(prompt);
+                    const merged = { 
+                        ...storeProfile, 
+                        ...res,
+                        establishedYear: res.establishedYear || storeProfile.establishedYear,
+                        mainHerbs: (res.mainHerbs && res.mainHerbs.length > 0) ? res.mainHerbs : storeProfile.mainHerbs
+                    };
+                    setStoreProfile(merged);
+                    safeLocalStorage.setItem('store_profile', JSON.stringify(merged));
+                    setNotification('✅ 資料已自動填入！');
+                    setTimeout(() => setNotification(null), 3000);
+                } catch (e) {
+                    console.error(e);
+                    alert("搜尋失敗或資料不完整，請手動填寫。");
+                } finally {
+                    setLoading(false);
+                    setLoadingText('');
+                }
+            };
+
+            const handleGenerateCopy = async () => {
+                if (!apiKey) return alert("請輸入 API Key");
+                if (!storeProfile.storeName) return alert("請先設定店家資料");
+                setLoading(true); setLoadingText(useSearch ? '🌏 搜尋並撰寫中...' : '✍️ AI 撰寫中...');
+                
+                let marketingInstruction = "";
+                if (useSearch) {
+                    if (copySettings.type === 'STORE_STORY') {
+                        marketingInstruction = `Using Google Search, find REAL historical data for "${storeProfile.storeName}". Use actual founding stories/reviews. If no data found, be generic but professional.`;
+                    } else if (copySettings.type === 'SEASONAL_TIP') {
+                        marketingInstruction = `Using Google Search, find TODAY's date, current solar term (節氣), and upcoming festivals in Taiwan.`;
+                    } else {
+                        marketingInstruction = `Using Google Search, find trending discussions for herbs: ${storeProfile.mainHerbs.join(', ')}.`;
+                    }
+                }
+
+                try {
+                    const platformInstruction = storeProfile.platforms.length > 0 ? `Optimize structure for: ${storeProfile.platforms.join(', ')}.` : '';
+                    const langInst = copySettings.language !== 'ZH_TW' ? `Translate output to ${SUPPORT_LANGUAGES[copySettings.language].label}. Provide DUAL TEXT (Chinese + Translation).` : `Language: Traditional Chinese.`;
+                    
+                    // V3.3: Stronger Negative Prompt & Schema
+                    const prompt = `
+                    Role: TCM Marketing Consultant.
+                    Task: Write a ${CONTENT_TYPES[copySettings.type].label} in tone ${TONES[copySettings.tone].label}.
+                    Context: ${marketingInstruction} ${platformInstruction} ${langInst}
+                    Store Info: ${JSON.stringify(storeProfile)}
+                    
+                    CONSTRAINT: Return ONLY valid JSON. No conversational text. No markdown code blocks. Escape all newlines in strings.
+                    
+                    JSON Schema:
+                    {
+                      "title": "String",
+                      "content": "String (Long text with \\n for newlines)",
+                      "hashtags": ["String"],
+                      "image_prompt": "String (English, photorealistic description, 50 words)"
+                    }`;
+                    
+                    const res = await callGemini(prompt);
+                    
+                    const cleanTitle = normalizeContent(res.title);
+                    const cleanContent = normalizeContent(res.content);
+
+                    setGeneratedCopy({ 
+                        id: Date.now(), 
+                        timestamp: new Date().toLocaleString(), 
+                        type: copySettings.type, 
+                        ...res,
+                        title: cleanTitle,
+                        content: cleanContent
+                    });
+                    setCopyHistory(prev => [{...res, title: cleanTitle, content: cleanContent}, ...prev].slice(0, 5));
+                } catch (e) { 
+                    console.error(e); 
+                    // V3.6: 如果失敗，嘗試顯示原始內容（如果 parser 回傳了物件）
+                    if (typeof e.message === 'string' && e.message.startsWith('{')) {
+                        // 可能是被 JSON Cleaner 包裝過的 raw text
+                         try {
+                             const raw = JSON.parse(e.message);
+                             setGeneratedCopy({ 
+                                id: Date.now(), timestamp: new Date().toLocaleString(), type: copySettings.type, 
+                                ...raw 
+                             });
+                         } catch(e2) { alert("生成失敗，請重試。"); }
+                    } else {
+                        alert("生成失敗：為確保內容正確性，系統已攔截格式錯誤的回應，請稍後重試。");
+                    }
+                } finally { setLoading(false); }
+            };
+
+            const handleHerbSearch = async () => {
+                if (!apiKey || !herbQuery) return alert("請輸入 Key 和藥材名");
+                setLoading(true); setLoadingText('📖 查詢中...');
+                try {
+                    const prompt = `
+                    Role: Senior TCM Pharmacist.
+                    Task: Research herb "${herbQuery}".
+                    
+                    Output: Return ONLY valid JSON.
+                    JSON Schema:
+                    {
+                        "name": "${herbQuery}",
+                        "property": "String (性味歸經)",
+                        "benefit": "String (主要功效 in plain Chinese)",
+                        "application": "String (現代應用/適合族群)",
+                        "caution": "String (使用禁忌)",
+                        "englishName": "String"
+                    }`;
+                    const res = await callGemini(prompt);
+                    setHerbResult(res);
+                } catch (e) { 
+                     alert("查詢失敗：系統無法驗證資料格式，請重試。");
+                } finally { setLoading(false); }
+            };
+
+            const handleGenerateImage = async (customPrompt = null) => {
+                 if (!apiKey) return alert("請輸入 API Key");
+                 setLoading(true); setLoadingText('🎨 繪圖中...');
+                 
+                 let promptToUse = '';
+                 if (customPrompt && typeof customPrompt === 'string' && customPrompt.trim() !== '') {
+                     promptToUse = customPrompt;
+                 } else {
+                     const selectedStyle = IMAGE_STYLES[imageSettings.style];
+                     promptToUse = `Subject: ${IMAGE_THEMES[imageSettings.theme].label}. Art Style: ${selectedStyle.prompt}. Atmosphere: ${storeProfile.storeStyle}. Details: ${storeProfile.mainHerbs.join(', ')}. No people, no text.`;
+                 }
+
+                 try {
+                     // V3.6 Update: 使用最新的 imagen-4.0-generate-001
+                     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/imagen-4.0-generate-001:predict?key=${apiKey}`, {
+                         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ instances: [{ prompt: promptToUse }], parameters: { sampleCount: 1 } })
+                     });
+                     const data = await res.json();
+                     if (data.error) throw new Error(data.error.message);
+                     
+                     const newEntry = { id: Date.now(), url: `data:image/png;base64,${data.predictions[0].bytesBase64Encoded}`, theme: customPrompt ? 'CUSTOM_PROMPT' : imageSettings.theme, style: customPrompt ? 'AI_AUTO' : imageSettings.style };
+                     setGeneratedImage(newEntry);
+                     setImageHistory(prev => [newEntry, ...prev].slice(0, 2));
+                     setActiveTab('image');
+                 } catch (e) { alert("繪圖失敗: " + e.message); } finally { setLoading(false); }
+            };
+
+            const handleConsultant = async () => {
+                if (!apiKey || !consultantInput) return alert("請輸入資料");
+                setLoading(true); setLoadingText('🧠 思考中...');
+                try {
+                    const prompt = consultantMode === 'DIAGNOSIS' 
+                        ? `Role: TCM Business Consultant. Context: ${JSON.stringify(storeProfile)}. Problem: "${consultantInput}". Output: JSON only. Schema: { "analysis": "String", "strategies": [{ "title": "String", "content": "String" }] }`
+                        : `Role: TCM Store Manager. Context: ${JSON.stringify(storeProfile)}. Review: "${consultantInput}". Output: JSON only. Schema: { "analysis": "String", "reply": "String" }`;
+                    const res = await callGemini(prompt);
+                    setGeneratedConsultant({ type: consultantMode, ...res });
+                } catch (e) { 
+                    alert("分析失敗：AI 回應格式未通過驗證。");
+                } finally { setLoading(false); }
+            };
+
+            const handleGenerateMultimediaPrompt = async () => {
+                if(!apiKey) return alert("請輸入 API Key");
+                setLoading(true); setLoadingText('🎬 生成 Prompt...');
+                try {
+                    const sys = multimediaSettings.type === 'SORA_VIDEO' 
+                        ? `Role: Sora Prompt Engineer. Context: ${storeProfile.storeName}. Task: 15s Video Prompt English+Chinese. Output: JSON only. Schema: {"title": "String", "prompt_en": "String", "prompt_zh": "String", "description": "String"}` 
+                        : `Role: Suno Music Producer. Context: ${storeProfile.storeName}. Task: Music Prompt English Tags+Chinese. Output: JSON only. Schema: {"title": "String", "prompt_en": "String", "prompt_zh": "String", "description": "String"}`;
+                    const res = await callGemini(sys);
+                    setGeneratedMultimedia(res);
+                } catch(e){ alert("生成失敗：格式錯誤"); } finally { setLoading(false); }
+            }
+
+            return (
+                <div className="min-h-screen font-sans text-gray-800 flex flex-col">
+                    {loading && (
+                        <div className="fixed inset-0 bg-black/70 z-50 flex flex-col items-center justify-center backdrop-blur-sm">
+                            <div className="bg-white p-8 rounded-2xl shadow-2xl flex flex-col items-center border-2 border-[#E8D5B5]">
+                                <Icons.Loader className="w-12 h-12 text-[#8C4A32] animate-spin mb-4" />
+                                <p className="text-gray-600 font-medium animate-pulse">{loadingText}</p>
+                            </div>
+                        </div>
+                    )}
+                    {notification && <div className="fixed top-10 left-1/2 transform -translate-x-1/2 bg-[#10B981] text-white px-8 py-4 rounded-full shadow-2xl z-50 flex items-center border-2 border-white/20"><Icons.CheckCircle className="w-6 h-6 mr-3" /><span className="font-bold text-lg">{notification}</span></div>}
+
+                    <header className="bg-[#8C4A32] text-white shadow-md sticky top-0 z-40">
+                        <div className="max-w-7xl mx-auto px-4 py-3 flex flex-col md:flex-row justify-between items-center gap-4">
+                            <div className="flex items-center gap-3">
+                                <div className="bg-white/10 p-2 rounded-full w-12 h-12 flex justify-center items-center border border-white/20"><img src="https://i.postimg.cc/fT2sQW09/1.png" className="w-full h-full object-cover" /></div>
+                                <div><h1 className="text-lg font-bold">中藥商 AI 行銷互動平台</h1><p className="text-xs text-[#E8D5B5]">TONY STUDIO 霓光AI工作室創作</p></div>
+                            </div>
+                            <div className="flex items-center gap-4 w-full md:w-auto">
+                                <input type="password" value={apiKey} onChange={handleApiKeyChange} placeholder="輸入 Gemini API Key" className="w-full pl-3 py-1.5 rounded bg-white/10 border border-white/20 text-white placeholder-white/50 text-sm" />
+                                <a href="https://aistudio.google.com/app/apikey" target="_blank" className="flex items-center gap-1 bg-[#E8D5B5] text-[#8C4A32] px-3 py-1.5 rounded-full text-xs font-bold"><Icons.Key className="w-3 h-3" /> 取得 Key</a>
+                                <div className={`flex items-center gap-2 px-4 py-1.5 rounded-full cursor-pointer border ${uiMode.teachingMode ? 'bg-[#E8D5B5] text-[#8C4A32] border-[#E8D5B5]' : 'border-white/30 text-white'}`} onClick={() => setUiMode({ teachingMode: !uiMode.teachingMode })}><div className={`w-3 h-3 rounded-full ${uiMode.teachingMode ? 'bg-[#8C4A32] animate-pulse' : 'bg-gray-400'}`} /><span className="text-sm font-medium">教學模式</span></div>
+                            </div>
+                        </div>
+                    </header>
+
+                    <main className="flex-1 max-w-7xl mx-auto w-full p-4 md:p-8 flex flex-col lg:flex-row gap-8">
+                        <nav className="w-full lg:w-64 flex-shrink-0 space-y-2 lg:sticky lg:top-24 h-fit">
+                            {[
+                                { id: 'settings', icon: 'Store', label: '店家基本資料' },
+                                { id: 'copy', icon: 'PenTool', label: 'AI 文案生成' },
+                                { id: 'encyclopedia', icon: 'Book', label: '藥材百科查詢' },
+                                { id: 'image', icon: 'Image', label: 'AI 圖像生成' },
+                                { id: 'multimedia', icon: 'Clapperboard', label: '影音多媒體' },
+                                { id: 'consultant', icon: 'BrainCircuit', label: 'AI 營運智囊團' },
+                                { id: 'card', icon: 'CreditCard', label: '數位傳承卡' },
+                                { id: 'help', icon: 'BookOpen', label: '使用說明書' }
+                            ].map(item => {
+                                const IconComp = Icons[item.icon] || Icons.HelpCircle;
+                                return (
+                                    <button key={item.id} onClick={() => setActiveTab(item.id)} className={`w-full flex items-center gap-3 px-4 py-4 rounded-xl text-left transition-all ${activeTab === item.id ? 'bg-[#8C4A32] text-white shadow-lg translate-x-1' : 'bg-white text-gray-600 hover:text-[#8C4A32] border border-gray-100'}`}>
+                                        <IconComp className={`w-5 h-5 ${activeTab === item.id ? 'text-[#E8D5B5]' : ''}`} /><span className="font-medium">{item.label}</span>
+                                    </button>
+                                )
+                            })}
+                        </nav>
+
+                        <div className="flex-1 min-h-[600px]">
+                            {activeTab === 'settings' && (
+                                <div className="bg-white rounded-2xl shadow-xl border p-8 animate-fade-in">
+                                    <h2 className="text-2xl font-bold text-gray-800 mb-6 flex items-center gap-2"><Icons.Store className="text-[#8C4A32]" /> 店家基本資料設定</h2>
+                                    {uiMode.teachingMode && <div className="bg-blue-50 border-l-4 border-blue-500 p-4 mb-6"><p className="text-blue-700 text-sm">【教學】RAG 概念：填寫的資料會成為 AI 的長期記憶，生成內容時會自動提取。</p></div>}
+                                    
+                                    <div className="space-y-6">
+                                        {/* Section 1: Basic Info */}
+                                        <div className="border-b pb-4">
+                                            <h3 className="text-lg font-bold text-[#8C4A32] mb-4">品牌基本資訊</h3>
+                                            <div className="grid md:grid-cols-2 gap-6 items-end">
+                                                <div>
+                                                    <label className="text-sm font-bold text-gray-700">店家名稱</label>
+                                                    <div className="flex gap-2 mt-1">
+                                                        <input type="text" className="w-full border rounded p-2 flex-1 focus:ring-2 focus:ring-[#8C4A32] outline-none" value={storeProfile.storeName} onChange={e => setStoreProfile({...storeProfile, storeName: e.target.value})} placeholder="例如：同仁堂中藥行" />
+                                                        <button onClick={handleAutoFillStoreInfo} className="bg-yellow-400 hover:bg-yellow-500 text-[#8C4A32] px-3 py-2 rounded font-bold text-sm shadow flex items-center whitespace-nowrap"><Icons.Sparkles className="w-4 h-4 mr-1"/> AI 自動帶入</button>
+                                                    </div>
+                                                </div>
+                                                <div><label className="text-sm font-bold text-gray-700">開業年資 / 創立年份</label><input type="text" className="w-full border rounded p-2 mt-1" value={storeProfile.establishedYear} onChange={e => setStoreProfile({...storeProfile, establishedYear: e.target.value})} placeholder="例如：民國 60 年" /></div>
+                                            </div>
+                                        </div>
+
+                                        {/* Section 2: Operations & Style */}
+                                        <div>
+                                            <h3 className="text-lg font-bold text-[#8C4A32] mb-4">營運與風格設定</h3>
+                                            <div className="grid md:grid-cols-2 gap-6">
+                                                <div><label className="text-sm font-bold">店家風格</label><select className="w-full border rounded p-2 mt-1 bg-white" value={storeProfile.storeStyle} onChange={e => setStoreProfile({...storeProfile, storeStyle: e.target.value})}><option value="">請選擇</option><option>傳統古法</option><option>現代文青</option><option>親切鄰家</option><option>高端養生</option></select></div>
+                                                <div><label className="text-sm font-bold">主打藥材 (逗號分隔)</label><input type="text" className="w-full border rounded p-2 mt-1" value={storeProfile.mainHerbs.join(', ')} onChange={e => setStoreProfile({...storeProfile, mainHerbs: e.target.value.split(/[,，]/).map(s => s.trim())})} placeholder="例如：人蔘, 枸杞" /></div>
+                                                <div className="md:col-span-2">
+                                                    <label className="text-sm font-bold block mb-2">經營平台 (複選)</label>
+                                                    <div className="flex flex-wrap gap-2">
+                                                        {['Facebook', 'Instagram', 'LINE OA', '蝦皮/網拍', '實體門市'].map(p => (
+                                                            <label key={p} className={`flex items-center space-x-2 border px-3 py-1.5 rounded cursor-pointer transition-colors ${storeProfile.platforms.includes(p) ? 'bg-[#E8D5B5] border-[#8C4A32] text-[#8C4A32]' : 'hover:bg-gray-50'}`}>
+                                                                <input type="checkbox" className="hidden" checked={storeProfile.platforms.includes(p)} onChange={e => { const newP = e.target.checked ? [...storeProfile.platforms, p] : storeProfile.platforms.filter(x => x!==p); setStoreProfile({...storeProfile, platforms: newP}) }} />
+                                                                <span>{p}</span>{storeProfile.platforms.includes(p) && <Icons.CheckCircle className="w-3 h-3"/>}
+                                                            </label>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                                <div className="md:col-span-2">
+                                                    <label className="text-sm font-bold block mb-2">店家類型 (複選)</label>
+                                                    <div className="flex flex-wrap gap-2">
+                                                        {['傳統中藥行', '漢方茶飲店', '藥膳包專賣', '蔘藥批發', '網購名店'].map(t => (
+                                                            <label key={t} className={`flex items-center space-x-2 border px-3 py-1.5 rounded cursor-pointer transition-colors ${storeProfile.storeType.includes(t) ? 'bg-[#E8D5B5] border-[#8C4A32] text-[#8C4A32]' : 'hover:bg-gray-50'}`}>
+                                                                <input type="checkbox" className="hidden" checked={storeProfile.storeType.includes(t)} onChange={e => { const newT = e.target.checked ? [...storeProfile.storeType, t] : storeProfile.storeType.filter(x => x!==t); setStoreProfile({...storeProfile, storeType: newT}) }} />
+                                                                <span>{t}</span>{storeProfile.storeType.includes(t) && <Icons.CheckCircle className="w-3 h-3"/>}
+                                                            </label>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                                <div><label className="text-sm font-bold">是否有駐店中藥師？</label><div className="flex gap-4 mt-2 bg-gray-50 p-3 rounded-lg border border-gray-200"><label className="flex items-center cursor-pointer"><input type="radio" checked={storeProfile.hasPharmacist} onChange={() => setStoreProfile({...storeProfile, hasPharmacist: true})} className="mr-2 text-[#8C4A32]" />是</label><label className="flex items-center cursor-pointer"><input type="radio" checked={!storeProfile.hasPharmacist} onChange={() => setStoreProfile({...storeProfile, hasPharmacist: false})} className="mr-2 text-[#8C4A32]" />否</label></div></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <div className="flex justify-end pt-8 mt-4 border-t border-gray-100"><div className="flex items-center text-green-700 bg-green-50 px-4 py-2 rounded-full text-sm font-medium animate-pulse"><Icons.Save className="w-4 h-4 mr-2" />自動儲存中</div></div>
+                                </div>
+                            )}
+
+                            {activeTab === 'copy' && (
+                                <div className="bg-white rounded-2xl shadow-xl border p-8">
+                                    <h2 className="text-2xl font-bold mb-6 flex gap-2"><Icons.PenTool className="text-[#8C4A32]" /> AI 文案生成</h2>
+                                    <div className="flex justify-end mb-4">
+                                        <button onClick={() => setUseSearch(!useSearch)} className={`flex items-center gap-2 px-3 py-1 rounded-full text-sm border ${useSearch ? 'bg-blue-50 text-blue-600 border-blue-200' : 'text-gray-500'}`}><Icons.Globe className="w-4 h-4"/> {useSearch ? 'Google 搜尋開啟' : '內建知識庫'}</button>
+                                    </div>
+                                    <div className="grid md:grid-cols-2 gap-8">
+                                        <div className="bg-[#F9F7F4] p-6 rounded-xl border border-[#E8D5B5]/50 space-y-4">
+                                            {Object.entries(CONTENT_TYPES).map(([k, v]) => (
+                                                <label key={k} className={`block p-3 border rounded cursor-pointer ${copySettings.type === k ? 'bg-white border-[#8C4A32] shadow' : 'hover:bg-white/50'}`}><input type="radio" className="hidden" name="ctype" checked={copySettings.type === k} onChange={() => setCopySettings({...copySettings, type: k})} /><div className="font-bold">{v.label}</div><div className="text-xs text-gray-500">{v.desc}</div></label>
+                                            ))}
+                                            <select className="w-full p-2 border rounded" value={copySettings.language} onChange={e => setCopySettings({...copySettings, language: e.target.value})}>
+                                                {Object.entries(SUPPORT_LANGUAGES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+                                            </select>
+                                            <button onClick={handleGenerateCopy} className="w-full bg-[#8C4A32] text-white py-3 rounded font-bold hover:bg-[#723B26]">開始生成</button>
+                                        </div>
+                                        <div className="bg-gray-50 rounded-xl p-6 border relative min-h-[400px]">
+                                            {generatedCopy ? (
+                                                <>
+                                                    <div className="flex justify-between items-start mb-3">
+                                                        <h3 className="text-xl font-bold text-[#8C4A32] flex-1">{generatedCopy.title}</h3>
+                                                        <button onClick={() => handleExportWord(generatedCopy.title, [{ label: '標題', text: generatedCopy.title }, { label: '內文', text: generatedCopy.content }, { label: 'Hashtags', text: generatedCopy.hashtags.join(' ') }])} className="ml-2 flex items-center bg-blue-50 text-blue-600 px-2 py-1 rounded text-xs hover:bg-blue-100"><Icons.FileText className="w-3 h-3 mr-1"/>下載 Word</button>
+                                                    </div>
+                                                    <div className="whitespace-pre-line text-gray-700 text-sm leading-relaxed mb-4">{formatText(generatedCopy.content)}</div>
+                                                    <div className="text-blue-600 text-xs mb-4">{generatedCopy.hashtags.map(h => `#${h.replace('#','')} `)}</div>
+                                                    
+                                                    {generatedCopy.image_prompt && (
+                                                        <div className="mt-4 pt-4 border-t border-dashed border-gray-300">
+                                                            <div className="text-xs font-bold text-gray-500 mb-2 flex items-center"><Icons.Palette className="w-3 h-3 mr-1"/> 建議配圖指令</div>
+                                                            <div className="bg-white p-2 rounded border text-xs text-gray-500 font-mono mb-2">{generatedCopy.image_prompt}</div>
+                                                            <div className="flex gap-2">
+                                                                <button onClick={() => {copyToClipboard(generatedCopy.image_prompt); alert("已複製")}} className="flex-1 border bg-white py-1 rounded text-xs hover:bg-gray-50">複製指令</button>
+                                                                <button onClick={() => handleGenerateImage(generatedCopy.image_prompt)} className="flex-1 bg-[#E8D5B5] text-[#8C4A32] py-1 rounded text-xs font-bold hover:bg-[#d4bda0] flex items-center justify-center"><Icons.Wand2 className="w-3 h-3 mr-1"/> 直接生圖</button>
+                                                            </div>
+                                                        </div>
+                                                    )}
+                                                </>
+                                            ) : <div className="flex flex-col items-center justify-center h-full text-gray-400"><Icons.PenTool className="w-12 h-12 mb-2 opacity-20" />尚未生成</div>}
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                             {/* Module 3: Herb Encyclopedia */}
+                            {activeTab === 'encyclopedia' && (
+                                <div className="bg-white rounded-2xl shadow-xl border p-8">
+                                    <h2 className="text-2xl font-bold mb-6 flex gap-2"><Icons.Book className="text-[#8C4A32]" /> 藥材百科查詢</h2>
+                                    <div className="flex gap-2 mb-6">
+                                        <input type="text" value={herbQuery} onChange={e => setHerbQuery(e.target.value)} onKeyPress={e => e.key === 'Enter' && handleHerbSearch()} placeholder="輸入藥材名稱 (如: 黃耆)" className="flex-1 border rounded-lg px-4 py-2 focus:ring-2 focus:ring-[#8C4A32] outline-none" />
+                                        <button onClick={handleHerbSearch} className="bg-[#8C4A32] text-white px-6 py-2 rounded-lg font-bold hover:bg-[#723B26]">查詢</button>
+                                    </div>
+                                    {herbResult ? (
+                                        <div className="bg-[#FCF9F2] border-4 border-double border-[#C5A065] p-6 rounded-lg relative">
+                                            <div className="absolute top-4 right-4 opacity-10"><Icons.Leaf className="w-24 h-24 text-[#8C4A32]" /></div>
+                                            <div className="flex justify-between items-start mb-6 border-b border-[#C5A065]/30 pb-4">
+                                                <div>
+                                                    <h3 className="text-3xl font-bold text-[#8C4A32]">{herbResult.name}</h3>
+                                                    <p className="text-sm text-[#C5A065] italic mt-1">{herbResult.englishName}</p>
+                                                </div>
+                                                <div className="flex gap-2">
+                                                    <button onClick={() => handleExportWord(herbResult.name + ' - 藥材百科', [{ label: '性味歸經', text: herbResult.property }, { label: '主要功效', text: herbResult.benefit }, { label: '現代應用', text: herbResult.application }, { label: '使用禁忌', text: herbResult.caution }])} className="flex items-center bg-[#E8D5B5] text-[#8C4A32] px-3 py-1 rounded text-xs hover:bg-[#d4bda0]"><Icons.FileText className="w-3 h-3 mr-1"/>Word</button>
+                                                    <div className="bg-[#8C4A32] text-white px-3 py-1 rounded text-sm font-bold">本草綱目 AI 版</div>
+                                                </div>
+                                            </div>
+                                            <div className="space-y-3 text-gray-700">
+                                                <div className="flex"><span className="w-20 font-bold text-[#8C4A32] flex-shrink-0">性味：</span><span className="whitespace-pre-line">{formatText(herbResult.property)}</span></div>
+                                                <div className="flex"><span className="w-20 font-bold text-[#8C4A32] flex-shrink-0">功效：</span><span className="whitespace-pre-line">{formatText(herbResult.benefit)}</span></div>
+                                                <div className="bg-white/50 p-3 rounded border border-[#C5A065]/20 flex"><span className="w-20 font-bold text-blue-800 flex-shrink-0">應用：</span><span className="text-blue-900 whitespace-pre-line">{formatText(herbResult.application)}</span></div>
+                                                <div className="bg-red-50 p-3 rounded border border-red-200 flex"><span className="w-20 font-bold text-red-800 flex-shrink-0">禁忌：</span><span className="text-red-900 whitespace-pre-line">{formatText(herbResult.caution)}</span></div>
+                                            </div>
+                                        </div>
+                                    ) : <div className="text-center text-gray-400 py-10 border-2 border-dashed rounded-lg">請輸入藥材名稱進行查詢</div>}
+                                </div>
+                            )}
+
+                            {/* Module 4: Image */}
+                            {activeTab === 'image' && (
+                                <div className="bg-white rounded-2xl shadow-xl border p-8">
+                                    <h2 className="text-2xl font-bold mb-6 flex gap-2"><Icons.Image className="text-[#8C4A32]" /> AI 圖像生成</h2>
+                                    <div className="grid md:grid-cols-2 gap-8">
+                                        <div className="space-y-6">
+                                            <div>
+                                                <label className="text-sm font-bold text-gray-600 mb-2 block">主題</label>
+                                                <div className="grid grid-cols-1 gap-2 max-h-40 overflow-y-auto border rounded p-2">
+                                                    {getSortedThemes().map(t => (
+                                                        <div key={t.key} onClick={() => setImageSettings({...imageSettings, theme: t.key})} className={`p-2 rounded cursor-pointer flex justify-between items-center ${imageSettings.theme === t.key ? 'bg-[#8C4A32] text-white' : 'hover:bg-gray-100'}`}>
+                                                            <span>{t.label}</span> {t.isRecommended && <span className="text-[10px] bg-yellow-400 text-black px-1 rounded">推薦</span>}
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                            <div>
+                                                <label className="text-sm font-bold text-gray-600 mb-2 block">風格</label>
+                                                <select className="w-full border rounded p-2" value={imageSettings.style} onChange={e => setImageSettings({...imageSettings, style: e.target.value})}>
+                                                    {Object.entries(IMAGE_STYLES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+                                                </select>
+                                            </div>
+                                            <button onClick={() => handleGenerateImage()} className="w-full bg-[#8C4A32] text-white py-3 rounded font-bold hover:bg-[#723B26]">生成圖片</button>
+                                        </div>
+                                        <div className="bg-black/5 rounded-xl flex items-center justify-center min-h-[300px] relative overflow-hidden">
+                                            {generatedImage ? (
+                                                <div className="relative w-full h-full flex flex-col items-center">
+                                                    <img src={generatedImage.url} className="max-h-[400px] object-contain shadow-lg mb-2" />
+                                                    <a href={generatedImage.url} download="tcm-ai.png" className="bg-white px-4 py-1 rounded shadow text-sm hover:bg-gray-100">下載</a>
+                                                    {generatedImage.theme === 'CUSTOM_PROMPT' && <span className="mt-2 text-xs text-gray-500 bg-gray-200 px-2 py-1 rounded">來自文案專屬指令</span>}
+                                                </div>
+                                            ) : <div className="text-gray-400 text-center"><Icons.Image className="w-12 h-12 mx-auto opacity-20"/>預覽區</div>}
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Module 5: Multimedia */}
+                            {activeTab === 'multimedia' && (
+                                <div className="bg-white rounded-2xl shadow-xl border p-8">
+                                    <h2 className="text-2xl font-bold mb-6 flex gap-2"><Icons.Clapperboard className="text-[#8C4A32]" /> 影音 Prompt 生成</h2>
+                                    <div className="grid md:grid-cols-2 gap-8">
+                                        <div className="space-y-4">
+                                            {Object.entries(MULTIMEDIA_TYPES).map(([k, v]) => (
+                                                <label key={k} className={`block p-4 border rounded-xl cursor-pointer ${multimediaSettings.type === k ? 'border-[#8C4A32] bg-[#F9F7F4]' : 'hover:bg-gray-50'}`}>
+                                                    <input type="radio" className="hidden" name="mtype" checked={multimediaSettings.type === k} onChange={() => setMultimediaSettings({...multimediaSettings, type: k})} />
+                                                    <div className="font-bold">{v.label}</div><div className="text-xs text-gray-500">{v.desc}</div>
+                                                </label>
+                                            ))}
+                                            <button onClick={handleGenerateMultimediaPrompt} className="w-full bg-[#8C4A32] text-white py-3 rounded font-bold">生成指令</button>
+                                        </div>
+                                        <div className="bg-gray-50 p-4 rounded border relative">
+                                            {generatedMultimedia ? (
+                                                <>
+                                                    <div className="flex justify-between items-center mb-2">
+                                                        <h3 className="font-bold text-[#8C4A32]">{generatedMultimedia.title}</h3>
+                                                        <button onClick={() => handleExportWord(generatedMultimedia.title, [{ label: 'English Prompt', text: generatedMultimedia.prompt_en }, { label: '中文說明', text: generatedMultimedia.prompt_zh }])} className="flex items-center bg-blue-50 text-blue-600 px-2 py-1 rounded text-xs hover:bg-blue-100"><Icons.FileText className="w-3 h-3 mr-1"/>Word</button>
+                                                    </div>
+                                                    <div className="mb-4">
+                                                        <div className="text-xs font-bold text-gray-500 mb-1">English Prompt (For AI)</div>
+                                                        <div className="bg-white p-3 rounded border text-xs text-gray-600 font-mono mb-2 whitespace-pre-line">{generatedMultimedia.prompt_en}</div>
+                                                        <button onClick={() => {copyToClipboard(generatedMultimedia.prompt_en); alert("已複製英文 Prompt")}} className="w-full border bg-white py-1 rounded text-xs hover:bg-gray-50">複製英文指令</button>
+                                                    </div>
+                                                    <div>
+                                                        <div className="text-xs font-bold text-gray-500 mb-1">中文說明 (For You)</div>
+                                                        <div className="bg-white p-3 rounded border text-xs text-gray-600 font-mono mb-2 whitespace-pre-line">{generatedMultimedia.prompt_zh}</div>
+                                                        <button onClick={() => {copyToClipboard(generatedMultimedia.prompt_zh); alert("已複製中文說明")}} className="w-full border bg-white py-1 rounded text-xs hover:bg-gray-50">複製中文說明</button>
+                                                    </div>
+                                                </>
+                                            ) : <div className="text-center text-gray-400 mt-20">尚未生成</div>}
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                             {/* Module 6: Consultant */}
+                             {activeTab === 'consultant' && (
+                                <div className="bg-white rounded-2xl shadow-xl border p-8">
+                                    <h2 className="text-2xl font-bold mb-6 flex gap-2"><Icons.BrainCircuit className="text-[#8C4A32]" /> AI 營運智囊團</h2>
+                                    <div className="grid md:grid-cols-2 gap-8">
+                                        <div className="space-y-4">
+                                            <div className="flex gap-2">
+                                                {Object.entries(CONSULTANT_MODES).map(([k, v]) => (
+                                                    <button key={k} onClick={() => setConsultantMode(k)} className={`flex-1 py-2 rounded border text-sm ${consultantMode === k ? 'bg-[#8C4A32] text-white' : 'hover:bg-gray-50'}`}>{v.label}</button>
+                                                ))}
+                                            </div>
+                                            <textarea className="w-full h-40 border rounded p-3 focus:ring-2 focus:ring-[#8C4A32] outline-none resize-none" placeholder={consultantMode === 'DIAGNOSIS' ? "描述您的煩惱..." : "貼上顧客評論..."} value={consultantInput} onChange={e => setConsultantInput(e.target.value)}></textarea>
+                                            <button onClick={handleConsultant} className="w-full bg-[#8C4A32] text-white py-3 rounded font-bold">分析</button>
+                                        </div>
+                                        <div className="bg-gray-50 border rounded p-6 overflow-y-auto max-h-[500px]">
+                                            {generatedConsultant ? (
+                                                <>
+                                                    <div className="flex justify-end mb-2">
+                                                        <button onClick={() => {
+                                                            const content = generatedConsultant.strategies 
+                                                                ? generatedConsultant.strategies.map(s => `${s.title}\n${s.content}`).join('\n\n')
+                                                                : generatedConsultant.reply;
+                                                            handleExportWord('顧問分析報告', [{ label: '洞察分析', text: generatedConsultant.analysis }, { label: '建議內容', text: content }]);
+                                                        }} className="flex items-center bg-blue-50 text-blue-600 px-2 py-1 rounded text-xs hover:bg-blue-100"><Icons.FileText className="w-3 h-3 mr-1"/>Word</button>
+                                                    </div>
+                                                    <div className="mb-4 p-3 bg-blue-50 text-blue-800 text-sm rounded border-l-4 border-blue-500">
+                                                        <strong>洞察：</strong>{generatedConsultant.analysis}
+                                                    </div>
+                                                    {generatedConsultant.strategies ? (
+                                                        generatedConsultant.strategies.map((s, i) => (
+                                                            <div key={i} className="mb-4 pb-4 border-b last:border-0">
+                                                                <h4 className="font-bold text-[#8C4A32] mb-1">📌 {s.title}</h4>
+                                                                <p className="text-sm text-gray-600 whitespace-pre-line leading-relaxed">{formatText(s.content)}</p>
+                                                            </div>
+                                                        ))
+                                                    ) : (
+                                                        <div className="bg-white p-4 rounded border text-gray-700 whitespace-pre-line relative">
+                                                            <span className="absolute top-0 right-0 bg-[#8C4A32] text-white text-[10px] px-2 rounded-bl">建議回覆</span>
+                                                            <div className="whitespace-pre-line mt-2">{formatText(generatedConsultant.reply)}</div>
+                                                        </div>
+                                                    )}
+                                                </>
+                                            ) : <div className="text-center text-gray-400 mt-20">請輸入內容開始分析</div>}
+                                        </div>
+                                    </div>
+                                </div>
+                             )}
+
+                             {/* Module 7: Card */}
+                             {activeTab === 'card' && (
+                                 <div className="bg-white rounded-2xl shadow-xl border p-8">
+                                     <h2 className="text-2xl font-bold mb-6 flex gap-2"><Icons.CreditCard className="text-[#8C4A32]" /> 數位傳承卡</h2>
+                                     <div className="grid md:grid-cols-2 gap-12 items-center">
+                                        <div className="flex flex-col items-center">
+                                            <div className="mb-4 flex gap-4">
+                                                <h3 className="font-bold text-gray-500">預覽</h3>
+                                                <button onClick={drawCard} className="text-xs flex items-center bg-gray-100 px-2 rounded hover:bg-gray-200"><Icons.RotateCw className="w-3 h-3 mr-1"/>重繪</button>
+                                            </div>
+                                            <canvas ref={canvasRef} className="w-full max-w-md shadow-2xl rounded-xl" />
+                                            <p className="text-xs text-gray-400 mt-2">＊使用隱寫術技術，資料藏於圖片像素中</p>
+                                        </div>
+                                        <div className="space-y-6">
+                                            <div className="bg-gray-50 p-6 rounded-xl border space-y-4">
+                                                <h4 className="font-bold text-gray-700 flex items-center"><Icons.Download className="w-5 h-5 mr-2"/> 備份/發行</h4>
+                                                <p className="text-sm text-gray-500">將店家設定存為圖片，可存於手機相簿。</p>
+                                                <button onClick={handleDownloadCardImage} className="w-full bg-[#8C4A32] text-white py-2 rounded hover:bg-[#723B26]">下載圖片卡 (.png)</button>
+                                            </div>
+                                            <div className="bg-gray-50 p-6 rounded-xl border space-y-4">
+                                                <h4 className="font-bold text-gray-700 flex items-center"><Icons.Camera className="w-5 h-5 mr-2"/> 還原/讀取</h4>
+                                                <p className="text-sm text-gray-500">上傳圖片卡，自動還原設定。</p>
+                                                <input type="file" ref={fileInputRef} onChange={handleImportCardImage} accept="image/*,application/json" className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-[#E8D5B5] file:text-[#8C4A32] hover:file:bg-[#d4bda0]" />
+                                            </div>
+                                        </div>
+                                     </div>
+                                 </div>
+                             )}
+
+                             {/* Module 8: Help (Expanded V3.0) */}
+                             {activeTab === 'help' && (
+                                <div className="bg-white rounded-2xl shadow-xl border p-8">
+                                    <h2 className="text-2xl font-bold mb-6 flex gap-2"><Icons.BookOpen className="text-[#8C4A32]" /> 使用說明</h2>
+                                    <div className="space-y-8">
+                                        
+                                        <div className="bg-blue-50 p-6 rounded-xl border border-blue-100">
+                                            <h3 className="text-lg font-bold text-blue-800 mb-3 flex items-center"><Icons.Info className="w-5 h-5 mr-2"/>行銷心法：為什麼要用 AI？</h3>
+                                            <ul className="list-disc pl-5 space-y-2 text-blue-900 text-sm leading-relaxed">
+                                                <li><strong>提升效率：</strong> 過去寫一篇貼文要半小時，現在 AI 10 秒鐘搞定，還能自動翻譯多國語言。</li>
+                                                <li><strong>專業形象：</strong> 透過「文案+配圖」的一致性風格，讓傳統中藥行也能擁有品牌質感，吸引年輕客群。</li>
+                                                <li><strong>知識變現：</strong> 善用「藥材百科」將冷門知識轉化為有趣的科普文，是建立專業信任感的最佳途徑。</li>
+                                            </ul>
+                                        </div>
+
+                                        <div className="grid md:grid-cols-2 gap-6">
+                                            <div className="bg-gray-50 p-5 rounded-xl border">
+                                                <h4 className="font-bold text-gray-800 mb-2 flex items-center"><Icons.Clapperboard className="w-4 h-4 mr-2"/> Sora / Suno 指令怎麼用？</h4>
+                                                <p className="text-sm text-gray-600 mb-2">本平台生成的 Prompt 是「專業指令」，請直接複製到對應的 AI 工具：</p>
+                                                <ul className="text-xs text-gray-500 list-disc pl-4 space-y-1">
+                                                    <li><strong>Sora:</strong> 到 OpenAI Sora 介面貼上，即可生成高品質短影音。</li>
+                                                    <li><strong>Suno:</strong> 到 Suno.ai 選擇 "Custom Mode"，貼到 "Lyrics/Style" 欄位。</li>
+                                                </ul>
+                                            </div>
+                                            <div className="bg-gray-50 p-5 rounded-xl border">
+                                                <h4 className="font-bold text-gray-800 mb-2 flex items-center"><Icons.CreditCard className="w-4 h-4 mr-2"/> 數位傳承卡秘技</h4>
+                                                <p className="text-sm text-gray-600 mb-2">這張卡片不只是圖片，它是您的「數位分身」！</p>
+                                                <ul className="text-xs text-gray-500 list-disc pl-4 space-y-1">
+                                                    <li><strong>備份：</strong> 存到手機相簿，換電腦時上傳圖片即可還原設定。</li>
+                                                    <li><strong>分享：</strong> 將卡片 Line 給分店店長，他們上傳後就能直接使用統一的品牌設定。</li>
+                                                    <li><strong>注意：</strong> 傳輸時請選擇「原圖」，避免壓縮破壞隱藏資料。</li>
+                                                </ul>
+                                            </div>
+                                        </div>
+
+                                        <div className="bg-[#8C4A32] text-white p-6 rounded-xl shadow-lg mt-8 relative overflow-hidden">
+                                            <div className="absolute top-0 right-0 opacity-10 transform translate-x-1/4 -translate-y-1/4"><Icons.Leaf className="w-48 h-48"/></div>
+                                            <h3 className="text-xl font-bold mb-2 relative z-10">Tony 老師的期許</h3>
+                                            <p className="italic opacity-90 leading-relaxed relative z-10">
+                                                「AI 不是要取代老師傅的智慧，而是要把那份『手寫藥單』的溫度，翻譯成現代年輕人看得懂的『數位語言』。切記，真實的藥材與真誠的服務，才是行銷的核心。工具只是讓您的專業，傳遞得更遠。」
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
+                             )}
+
+                        </div>
+                    </main>
+                    <footer className="bg-white border-t py-6 mt-auto text-center text-xs text-gray-400"><p>© 2026 中藥商 AI 行銷互動平台 | TONY STUDIO 霓光AI工作室創作</p></footer>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<TCMMarketingApp />);
+    </script>
+</body>
+</html>
